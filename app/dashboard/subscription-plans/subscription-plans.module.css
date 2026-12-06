@@ -1,0 +1,792 @@
+.content {
+  min-height: calc(100vh - 72px);
+}
+
+.pageHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 16px;
+}
+
+.pageHeading h1 {
+  margin: 0;
+  color: var(--dash-forest);
+  font-size: 24px;
+  font-weight: var(--dash-heading-weight, 700);
+  letter-spacing: -0.5px;
+}
+
+.pageHeading p {
+  margin: 4px 0 0;
+  color: var(--dash-olive);
+  font-size: 11px;
+}
+
+.addButton {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: var(--dash-button-radius);
+  color: var(--dash-white);
+  background: var(--dash-button);
+  box-shadow: var(--dash-button-shadow);
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  transition: transform 180ms ease, filter 180ms ease, box-shadow 180ms ease;
+}
+
+.addButton:hover:not(:disabled) {
+  transform: translateY(-2px);
+  filter: brightness(1.05);
+  box-shadow: var(--dash-card-shadow-hover);
+}
+
+.addButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.errorMessage {
+  margin: 0 0 12px;
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--dash-danger) 35%, transparent);
+  border-radius: var(--dash-radius-small);
+  color: var(--dash-danger);
+  background: color-mix(in srgb, var(--dash-danger) 6%, var(--dash-white));
+  font-size: 11px;
+}
+
+.planSearch {
+  display: flex;
+  width: min(310px, 100%);
+  height: 36px;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px auto;
+  padding: 0 11px;
+  border: 1px solid color-mix(in srgb, var(--dash-olive) 22%, transparent);
+  border-radius: var(--dash-radius-small);
+  color: var(--dash-olive);
+  background: color-mix(in srgb, var(--dash-white) 78%, transparent);
+}
+
+.planSearch input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  color: var(--dash-charcoal);
+  background: transparent;
+  font: inherit;
+  font-size: 10px;
+}
+
+.planSearch input::placeholder {
+  color: var(--dash-olive);
+  opacity: 0.8;
+}
+
+.cardBillingSwitch {
+  display: flex;
+  width: fit-content;
+  gap: 3px;
+  margin: 8px 0 0;
+  padding: 3px;
+  border: 1px solid color-mix(in srgb, var(--dash-border) 85%, var(--dash-olive));
+  border-radius: var(--dash-radius-full);
+  background: color-mix(in srgb, var(--dash-ivory) 65%, var(--dash-white));
+  box-shadow: inset 0 1px 3px rgb(37 42 40 / 8%);
+}
+
+.cardBillingSwitch button {
+  min-width: 0;
+  min-height: 23px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: var(--dash-radius-full);
+  color: var(--dash-olive);
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 650;
+  transition: color 150ms ease, background 150ms ease, box-shadow 150ms ease;
+}
+
+.cardBillingSwitch button:hover {
+  color: var(--dash-forest);
+}
+
+.cardBillingSwitch .selectedInterval {
+  color: var(--dash-white);
+  background: var(--dash-sidebar);
+  box-shadow: 0 2px 5px rgb(18 60 50 / 22%);
+}
+
+.planGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 14px;
+  padding-top: 6px;
+}
+
+.planCard {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 268px;
+  flex-direction: column;
+  padding: 16px 15px 11px;
+  border: var(--dash-card-border);
+  border-radius: var(--dash-radius);
+  background: var(--dash-card);
+  box-shadow: var(--dash-card-shadow);
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.planCard:hover {
+  z-index: 1;
+  transform: translateY(-3px);
+  box-shadow: var(--dash-card-shadow-hover);
+}
+
+.planBlue {
+  background:
+    radial-gradient(ellipse at 100% 0%, rgb(91 145 194 / 9%), transparent 48%),
+    var(--dash-card);
+}
+
+.planGreen {
+  background:
+    radial-gradient(ellipse at 100% 0%, rgb(38 166 130 / 10%), transparent 48%),
+    var(--dash-card);
+}
+
+.planPurple {
+  background:
+    radial-gradient(ellipse at 100% 0%, rgb(151 102 219 / 10%), transparent 48%),
+    var(--dash-card);
+}
+
+.planOrange {
+  background:
+    radial-gradient(ellipse at 100% 0%, rgb(229 160 55 / 11%), transparent 48%),
+    var(--dash-card);
+}
+
+.popularCard {
+  border-color: color-mix(in srgb, #00a783 52%, #d4e4dd);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, #00a783 25%, transparent),
+    var(--dash-card-shadow);
+}
+
+.popularBadge {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  display: inline-flex;
+  min-height: 24px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 11px;
+  border-radius: var(--dash-radius-full);
+  color: var(--dash-white);
+  background: linear-gradient(135deg, #18aa87, #078669);
+  box-shadow: 0 3px 8px rgb(8 115 90 / 25%);
+  font-size: 9px;
+  font-weight: 750;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.cardHeading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 35px;
+}
+
+.planIcon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border-radius: 10px;
+}
+
+.iconBlue {
+  color: #4680bd;
+  background: #e7eff8;
+}
+
+.iconGreen {
+  color: #009b78;
+  background: #d7f3e9;
+}
+
+.iconPurple {
+  color: #8d40d7;
+  background: #f0e2ff;
+}
+
+.iconOrange {
+  color: #d48616;
+  background: #fff0d6;
+}
+
+.cardHeading h2 {
+  overflow: hidden;
+  margin: 0;
+  color: var(--dash-charcoal);
+  font-size: 13px;
+  font-weight: 750;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.priceLine {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  margin: 8px 0 0;
+  color: var(--dash-charcoal);
+}
+
+.priceLine strong {
+  font-size: 25px;
+  font-weight: 780;
+  letter-spacing: -0.8px;
+}
+
+.priceLine > span {
+  color: var(--dash-olive);
+  font-size: 10px;
+}
+
+.featureList {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-height: 103px;
+  margin: 13px 0 0;
+  padding: 12px 0 11px;
+  border-top: 1px solid color-mix(in srgb, var(--dash-border) 75%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--dash-border) 75%, transparent);
+  list-style: none;
+}
+
+.featureList li {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+  color: var(--dash-charcoal);
+  font-size: 10px;
+  line-height: 1.3;
+}
+
+.featureList li > span {
+  display: grid;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--dash-white);
+  background: #0aa67e;
+}
+
+.planFooter {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 7px;
+}
+
+.clientCount {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+  color: var(--dash-charcoal);
+  font-size: 9px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.clientAvatars {
+  display: flex;
+  flex: 0 0 auto;
+  padding-left: 2px;
+}
+
+.clientAvatars span {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  margin-left: -3px;
+  place-items: center;
+  border: 2px solid var(--dash-white);
+  border-radius: 50%;
+  color: var(--dash-white);
+  background: var(--dash-forest);
+  font-size: 7px;
+  font-weight: 700;
+}
+
+.clientAvatars span:nth-child(2) {
+  background: var(--dash-olive);
+}
+
+.clientAvatars span:nth-child(3) {
+  background: var(--dash-brass);
+}
+
+.cardActions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cardActions button {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--dash-olive);
+  background: color-mix(in srgb, var(--dash-ivory) 56%, var(--dash-white));
+  cursor: pointer;
+  transition: color 150ms ease, background 150ms ease, border-color 150ms ease;
+}
+
+.cardActions button:hover:not(:disabled) {
+  border-color: var(--dash-border);
+  color: var(--dash-forest);
+  background: var(--dash-white);
+}
+
+.cardActions button:last-child:hover:not(:disabled) {
+  border-color: #f2c8c3;
+  color: var(--dash-danger);
+  background: #fff4f2;
+}
+
+.cardActions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.emptyState {
+  display: flex;
+  min-height: 260px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px dashed var(--dash-border);
+  border-radius: var(--dash-radius);
+  background: var(--dash-card);
+  text-align: center;
+}
+
+.emptyState > span {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border-radius: 13px;
+  color: var(--dash-forest);
+  background: var(--dash-ivory);
+}
+
+.emptyState h2 {
+  margin: 6px 0 0;
+  color: var(--dash-charcoal);
+  font-size: 14px;
+}
+
+.emptyState p {
+  margin: 0 0 8px;
+  color: var(--dash-olive);
+  font-size: 10px;
+}
+
+.emptySearch {
+  padding: 30px 16px;
+  border: 1px solid var(--dash-border);
+  border-radius: var(--dash-radius);
+  color: var(--dash-olive);
+  background: var(--dash-card);
+  font-size: 11px;
+  text-align: center;
+}
+
+.toast {
+  position: fixed;
+  top: 18px;
+  left: 50%;
+  z-index: 100;
+  padding: 11px 17px;
+  border: var(--dash-card-border);
+  border-radius: var(--dash-radius-full);
+  color: var(--dash-white);
+  background: var(--dash-sidebar);
+  box-shadow: var(--dash-card-shadow);
+  font-size: 11px;
+  font-weight: 650;
+  transform: translateX(-50%);
+}
+
+.modalBackdrop {
+  position: fixed;
+  z-index: 110;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  padding: 20px;
+  background: rgb(25 34 31 / 48%);
+  backdrop-filter: blur(3px);
+}
+
+.modal {
+  width: min(100%, 700px);
+  overflow: hidden;
+  border: var(--dash-card-border);
+  border-radius: var(--dash-radius);
+  background: var(--dash-card);
+  box-shadow: var(--dash-card-shadow);
+  animation: modalIn 170ms ease-out;
+}
+
+.modalHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 17px 19px 13px;
+  border-bottom: 1px solid color-mix(in srgb, var(--dash-border) 75%, transparent);
+}
+
+.modalHeader h2 {
+  margin: 0;
+  color: var(--dash-charcoal);
+  font-size: 17px;
+  font-weight: 750;
+}
+
+.modalHeader p {
+  margin: 4px 0 0;
+  color: var(--dash-olive);
+  font-size: 10px;
+}
+
+.closeButton {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid var(--dash-border);
+  border-radius: var(--dash-radius-small);
+  color: var(--dash-forest);
+  background: var(--dash-white);
+  cursor: pointer;
+}
+
+.closeButton:hover {
+  background: var(--dash-ivory);
+}
+
+.planForm {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 17px 20px;
+  padding: 17px 19px 18px;
+}
+
+.formMain {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+
+.planForm label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  color: var(--dash-charcoal);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.planForm input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--dash-border);
+  border-radius: var(--dash-radius-small);
+  outline: 0;
+  color: var(--dash-charcoal);
+  background: var(--dash-white);
+  box-shadow: inset 0 1px 2px rgb(37 42 40 / 4%);
+  font: inherit;
+  font-size: 10px;
+}
+
+.planForm input:focus {
+  border-color: var(--dash-olive);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dash-olive) 15%, transparent);
+}
+
+.priceFields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+
+.priceInput {
+  display: flex;
+  height: 36px;
+  align-items: center;
+  gap: 5px;
+  padding-left: 10px;
+  border: 1px solid var(--dash-border);
+  border-radius: var(--dash-radius-small);
+  color: var(--dash-olive);
+  background: var(--dash-white);
+}
+
+.priceInput:focus-within {
+  border-color: var(--dash-olive);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dash-olive) 15%, transparent);
+}
+
+.planForm .priceInput input {
+  height: 32px;
+  padding-left: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+.popularToggle {
+  display: flex !important;
+  align-items: center;
+  gap: 7px !important;
+  font-weight: 600 !important;
+}
+
+.popularToggle input {
+  width: 14px;
+  height: 14px;
+  accent-color: var(--dash-forest);
+}
+
+.featureEditor {
+  min-width: 0;
+  padding-left: 18px;
+  border-left: 1px solid color-mix(in srgb, var(--dash-border) 75%, transparent);
+}
+
+.featureEditorHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 9px;
+  color: var(--dash-charcoal);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.featureEditorHeading button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 0;
+  border: 0;
+  color: #078b6b;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.featureInputs {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  max-height: 206px;
+  overflow-y: auto;
+}
+
+.featureInputRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.featureInputRow input {
+  flex: 1;
+}
+
+.featureInputRow button {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  place-items: center;
+  border: 1px solid var(--dash-border);
+  border-radius: var(--dash-radius-small);
+  color: var(--dash-olive);
+  background: var(--dash-white);
+  cursor: pointer;
+}
+
+.featureInputRow button:hover:not(:disabled) {
+  color: var(--dash-danger);
+  background: #fff4f2;
+}
+
+.featureInputRow button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.formError {
+  grid-column: 1 / -1;
+  margin: -4px 0 0;
+  color: var(--dash-danger);
+  font-size: 10px;
+}
+
+.modalActions {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+  gap: 9px;
+  padding-top: 11px;
+  border-top: 1px solid color-mix(in srgb, var(--dash-border) 75%, transparent);
+}
+
+.cancelButton {
+  min-height: 36px;
+  padding: 0 13px;
+  border: 1px solid var(--dash-border);
+  border-radius: var(--dash-radius-small);
+  color: var(--dash-charcoal);
+  background: var(--dash-white);
+  cursor: pointer;
+  font: inherit;
+  font-size: 10px;
+}
+
+.cancelButton:hover {
+  background: var(--dash-ivory);
+}
+
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    transform: translateY(7px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 900px) {
+  .planGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 20px;
+  }
+}
+
+@media (max-width: 620px) {
+  .pageHeading {
+    align-items: flex-start;
+  }
+
+  .planGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .planCard {
+    min-height: 250px;
+  }
+
+  .planForm {
+    grid-template-columns: 1fr;
+    gap: 15px;
+  }
+
+  .featureEditor {
+    padding: 14px 0 0;
+    border-top: 1px solid color-mix(in srgb, var(--dash-border) 75%, transparent);
+    border-left: 0;
+  }
+}
+
+@media (max-width: 440px) {
+  .pageHeading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .planSearch {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .pageHeading h1 {
+    font-size: 21px;
+  }
+
+  .pageHeading .addButton {
+    min-height: 35px;
+    padding: 0 10px;
+    font-size: 10px;
+  }
+
+  .modalBackdrop {
+    align-items: start;
+    padding: 12px;
+  }
+
+  .modalHeader,
+  .planForm {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .planCard,
+  .cardBillingSwitch button,
+  .addButton {
+    transition: none;
+  }
+
+  .modal {
+    animation: none;
+  }
+}

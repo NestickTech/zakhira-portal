@@ -1,0 +1,678 @@
+.loading {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  color: #64748b;
+  background: #f6f8fb;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.content {
+  min-height: calc(100vh - 72px);
+}
+
+.pageHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 20px;
+}
+
+.pageHeading h1 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 24px;
+  font-weight: var(--dash-heading-weight, 700);
+  letter-spacing: -0.5px;
+}
+
+.subtitle {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.headingActions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.monthPicker {
+  display: flex;
+  height: 38px;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--dash-radius-small);
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+}
+
+.monthPicker input {
+  min-width: 126px;
+  border: 0;
+  outline: 0;
+  color: var(--text-primary);
+  background: transparent;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.primaryButton,
+.secondaryButton {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: var(--dash-button-radius);
+  color: var(--dash-white);
+  background: var(--dash-button);
+  box-shadow: var(--dash-button-shadow);
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  transition: transform 180ms ease, filter 180ms ease, box-shadow 180ms ease;
+}
+
+.primaryButton:hover:not(:disabled) {
+  filter: brightness(1.05);
+  box-shadow: var(--dash-card-shadow-hover);
+  transform: translateY(-2px);
+}
+
+.primaryButton:disabled,
+.secondaryButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.errorMessage {
+  margin: 0 0 12px;
+  padding: 9px 12px;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  color: #991b1b;
+  background: #fef2f2;
+  font-size: 11px;
+}
+
+:global(.metric-grid).overviewStats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 16px;
+}
+
+.overviewMetric {
+  position: relative;
+  min-width: 0;
+  overflow: visible;
+  cursor: help;
+}
+
+.statCopy {
+  min-width: 0;
+  z-index: 1;
+}
+
+.statCopy p {
+  margin: 0 0 2px;
+  color: var(--dash-charcoal);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.statCopy strong {
+  display: block;
+  overflow: hidden;
+  color: var(--dash-charcoal);
+  font-size: 20px;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.statCopy em {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  z-index: 20;
+  max-width: calc(100vw - 32px);
+  padding: 7px 10px;
+  border: 1px solid color-mix(in srgb, var(--dash-white) 35%, var(--dash-forest));
+  border-radius: var(--dash-radius-small);
+  color: var(--dash-white);
+  background: var(--dash-forest);
+  box-shadow: var(--dash-card-shadow);
+  font-size: 9px;
+  opacity: 0;
+  font-style: normal;
+  pointer-events: none;
+  transform: translate(-50%, 2px);
+  transition: opacity 160ms ease, transform 160ms ease;
+  white-space: nowrap;
+}
+
+.overviewMetric:hover {
+  z-index: 5;
+}
+
+.overviewMetric:hover .statCopy em {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+@media (hover: none) {
+  .statCopy em {
+    position: static;
+    display: block;
+    max-width: 100%;
+    width: fit-content;
+    margin-top: 4px;
+    opacity: 1;
+    transform: none;
+    white-space: normal;
+  }
+}
+
+.progressTrack {
+  overflow: hidden;
+  height: 7px;
+  border-radius: 99px;
+  background: #edf0f4;
+}
+
+.progressTrack span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--primary), color-mix(in srgb, var(--primary) 70%, #7cc9a2));
+  transition: width 240ms ease;
+}
+
+.negativeValue {
+  color: var(--danger) !important;
+}
+
+.budgetsSection {
+  min-width: 0;
+}
+
+.budgetCard {
+  min-width: 0;
+  padding: 14px;
+}
+
+:global(.clients-filters).tableFilters {
+  grid-template-columns: minmax(210px, 1.4fr) minmax(180px, 0.8fr);
+  margin-bottom: 13px;
+}
+
+.sectionHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 17px;
+}
+
+.sectionHeading h2 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.1px;
+}
+
+.sectionHeading p {
+  margin: 5px 0 0;
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.categoryCount {
+  padding: 5px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-secondary);
+  background: var(--card);
+  font-size: 9px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.tableScroller {
+  width: 100%;
+}
+
+.budgetTable {
+  min-width: 1010px;
+}
+
+.budgetTable th,
+.budgetTable td {
+  padding-right: 10px;
+  padding-left: 10px;
+}
+
+:global(.clients-table).budgetTable th:first-child,
+:global(.clients-table).budgetTable td:first-child {
+  width: auto;
+  text-align: left;
+}
+
+:global(.clients-table).budgetTable th:last-child,
+:global(.clients-table).budgetTable td:last-child {
+  text-align: center;
+}
+
+.budgetTable td {
+  font-size: 10px;
+}
+
+.progressCell {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--text-secondary);
+  font-size: 9px;
+}
+
+.progressCell strong {
+  min-width: 42px;
+  color: var(--text-primary);
+  font-size: 9px;
+  text-align: right;
+}
+
+.progressTrack {
+  width: 100%;
+  height: 8px;
+  box-shadow: inset 0 1px 2px rgb(15 23 42 / 9%);
+}
+
+.progressTrack .progressHealthy {
+  background: linear-gradient(180deg, #51bb83 0%, #27975b 100%);
+  box-shadow: 0 1px 2px rgb(19 105 63 / 32%);
+}
+
+.progressTrack .progressNear {
+  background: linear-gradient(180deg, #f8c64f 0%, #e8a91b 100%);
+  box-shadow: 0 1px 2px rgb(158 106 11 / 30%);
+}
+
+.progressTrack .progressOver {
+  background: linear-gradient(180deg, #f17d78 0%, #dc4d48 100%);
+  box-shadow: 0 1px 2px rgb(153 27 27 / 28%);
+}
+
+.statusBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.statusHealthy {
+  color: #177245;
+  background: #eaf8ef;
+}
+
+.statusNear {
+  color: #97650a;
+  background: #fff6db;
+}
+
+.statusOver {
+  color: #a52d29;
+  background: #fff0ef;
+}
+
+.closeButton {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--text-secondary);
+  background: transparent;
+  cursor: pointer;
+  transition: color 140ms ease, background 140ms ease, border-color 140ms ease;
+}
+
+.emptyState {
+  display: flex;
+  min-height: 280px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 30px 20px;
+  border: 1px dashed var(--border);
+  border-radius: 14px;
+  background: var(--card);
+  text-align: center;
+}
+
+.emptyIcon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: 14px;
+  color: var(--primary);
+  background: var(--primary-light);
+}
+
+.emptyState h3 {
+  margin: 15px 0 5px;
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.emptyState p {
+  margin: 0 0 17px;
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.secondaryButton {
+  min-height: 36px;
+  color: var(--primary);
+  border: 1px solid color-mix(in srgb, var(--primary) 28%, var(--border));
+  background: var(--card);
+  box-shadow: none;
+}
+
+.secondaryButton:hover:not(:disabled) {
+  background: var(--primary-light);
+}
+
+.emptySearch {
+  padding: 34px 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text-muted);
+  background: var(--card);
+  font-size: 10px;
+  text-align: center;
+}
+
+.toast {
+  position: fixed;
+  z-index: 20;
+  right: 24px;
+  bottom: 24px;
+  padding: 12px 18px;
+  border: 1px solid #bbebcc;
+  border-radius: 10px;
+  color: #176b3e;
+  background: #effbf3;
+  box-shadow: var(--shadow-md);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.modalBackdrop {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(16 24 40 / 48%);
+  backdrop-filter: blur(3px);
+}
+
+.modal {
+  width: min(100%, 470px);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--dash-radius);
+  background: var(--card);
+  box-shadow: 0 24px 70px rgb(15 23 42 / 25%);
+  animation: modalIn 160ms ease-out;
+}
+
+.modalHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 19px 20px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.modalHeader h2 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.modalHeader > div > p:last-child {
+  margin: 7px 0 0;
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.closeButton {
+  flex: 0 0 32px;
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+.closeButton:hover {
+  color: var(--text-primary);
+  background: var(--surface-hover);
+}
+
+.budgetForm {
+  display: grid;
+  gap: 13px;
+  padding: 18px 20px 20px;
+}
+
+.budgetForm label {
+  display: grid;
+  gap: 7px;
+  color: var(--text-primary);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.budgetForm select,
+.amountInput {
+  width: 100%;
+  height: 37px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--text-primary);
+  background: var(--surface);
+  font: inherit;
+  font-size: 10px;
+}
+
+.budgetForm select {
+  padding: 0 12px;
+}
+
+.budgetForm select:focus,
+.amountInput:focus-within {
+  border-color: var(--primary);
+  outline: 3px solid color-mix(in srgb, var(--primary) 13%, transparent);
+}
+
+.amountInput {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+}
+
+.amountInput > span {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.amountInput input {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  color: var(--text-primary);
+  background: transparent;
+  font: inherit;
+  font-size: 10px;
+}
+
+.formError {
+  margin: -5px 0 0;
+  color: #b91c1c;
+  font-size: 10px;
+}
+
+.modalActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 3px;
+}
+
+.cancelButton {
+  min-height: 36px;
+  padding: 0 13px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--text-secondary);
+  background: var(--card);
+  cursor: pointer;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.cancelButton:hover {
+  background: var(--surface);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    transform: translateY(7px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 1120px) {
+  :global(.metric-grid).overviewStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .overviewMetric:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 800px) {
+  .pageHeading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .headingActions {
+    width: 100%;
+  }
+
+  .monthPicker {
+    flex: 1;
+  }
+
+  .monthPicker input {
+    width: 100%;
+  }
+}
+
+@media (max-width: 560px) {
+  :global(.clients-filters).tableFilters {
+    grid-template-columns: 1fr;
+  }
+
+  .headingActions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .monthPicker {
+    min-height: 38px;
+  }
+
+  .primaryButton {
+    width: 100%;
+  }
+
+  .modalActions .primaryButton {
+    width: auto;
+  }
+
+  .sectionHeading {
+    align-items: flex-start;
+  }
+
+  .categoryCount {
+    font-size: 9px;
+  }
+
+  .toast {
+    right: 14px;
+    bottom: 14px;
+    left: 14px;
+    text-align: center;
+  }
+}
+
+@media (max-width: 440px) {
+  .pageHeading h1 {
+    font-size: 21px;
+  }
+
+  .headingActions > .primaryButton {
+    min-height: 35px;
+    padding: 0 10px;
+    font-size: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .primaryButton,
+  .progressTrack span {
+    transition: none;
+  }
+
+  .modal {
+    animation: none;
+  }
+}
