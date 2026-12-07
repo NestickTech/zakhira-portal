@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from "react";
@@ -90,7 +91,7 @@ function isPartnerList(value: unknown): value is Partner[] {
     "status" in item && (item.status === "Active" || item.status === "Inactive") &&
     "since" in item && typeof item.since === "string" &&
     "notes" in item && typeof item.notes === "string" &&
-    "clients" in item && Array.isArray(item.clients) && item.clients.every((client) => typeof client === "string"),
+    "clients" in item && Array.isArray(item.clients) && item.clients.every((client: any) => typeof client === "string"),
   );
 }
 
