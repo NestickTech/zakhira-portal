@@ -194,6 +194,7 @@ export default function InvoicesPage() {
   const [loaded, setLoaded] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [deletingInvoice, setDeletingInvoice] = useState<Invoice | null>(null);
   const [customerRecords, setCustomerRecords] = useState<Customer[]>([]);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
@@ -411,10 +412,15 @@ export default function InvoicesPage() {
   }
 
   function deleteInvoice(invoice: Invoice) {
-    if (!window.confirm(`Delete ${invoice.number}?`)) return;
-    setInvoices((current) => current.filter((entry) => entry.id !== invoice.id));
     setOpenActions(null);
-    setToast(`${invoice.number} deleted.`);
+    setDeletingInvoice(invoice);
+  }
+
+  function confirmDeleteInvoice() {
+    if (!deletingInvoice) return;
+    setInvoices((current) => current.filter((entry) => entry.id !== deletingInvoice.id));
+    setToast(`${deletingInvoice.number} deleted.`);
+    setDeletingInvoice(null);
   }
 
   function downloadInvoice(invoice: Invoice) {
@@ -726,6 +732,26 @@ export default function InvoicesPage() {
             <div className="client-modal-actions">
               <button className="client-cancel-button" type="button" onClick={() => setViewing(null)}>Close</button>
               <button className="clients-add-button" type="button" onClick={() => downloadInvoice(viewing)}><Icon name="download" size={14} /> Download</button>
+            </div>
+          </section>
+        </div>
+      )}
+      {deletingInvoice && (
+        <div className="client-modal-backdrop" role="presentation" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setDeletingInvoice(null);
+        }}>
+          <section className="client-modal client-delete-dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-invoice-title" aria-describedby="delete-invoice-description">
+            <header className="client-modal-heading">
+              <div>
+                <span className="client-delete-icon"><Icon name="trash" size={19} /></span>
+                <h2 id="delete-invoice-title">Delete invoice?</h2>
+                <p id="delete-invoice-description">This will remove <strong>{deletingInvoice.number}</strong> from your invoices. This action cannot be undone.</p>
+              </div>
+              <button type="button" aria-label="Close dialog" onClick={() => setDeletingInvoice(null)}><Icon name="close" size={18} /></button>
+            </header>
+            <div className="client-modal-actions">
+              <button type="button" className="client-cancel-button" onClick={() => setDeletingInvoice(null)}>Cancel</button>
+              <button type="button" className="client-delete-confirm" onClick={confirmDeleteInvoice}><Icon name="trash" size={15} /> Delete Invoice</button>
             </div>
           </section>
         </div>

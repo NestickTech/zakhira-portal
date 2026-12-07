@@ -212,6 +212,7 @@ export default function LicenseKeysPage() {
   const [assignClient, setAssignClient] = useState("");
   const [modalError, setModalError] = useState("");
   const [notice, setNotice] = useState<{ tone: "error" | "success"; text: string } | null>(null);
+  const [revokeTarget, setRevokeTarget] = useState<LicenseRecord | null>(null);
 
   useEffect(() => {
     let availablePlans = defaultPlans;
@@ -269,6 +270,12 @@ export default function LicenseKeysPage() {
       setNotice({ tone: "error", text: "License key data could not be loaded or saved. Existing data was left unchanged." });
     }
   }, [router]);
+
+  useEffect(() => {
+    if (notice?.tone !== "success") return;
+    const timeout = window.setTimeout(() => setNotice(null), 2400);
+    return () => window.clearTimeout(timeout);
+  }, [notice]);
 
   const visibleRecords = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -379,13 +386,25 @@ export default function LicenseKeysPage() {
       return;
     }
     const next = records.map((item) => item.id === record.id ? { ...item, activatedAt: toDateOnly(new Date()) } : item);
-    saveRecords(next);
+    if (saveRecords(next)) {
+      setNotice({ tone: "success", text: "License key activated." });
+    }
   }
 
   function revokeRecord(record: LicenseRecord) {
-    if (!window.confirm(`Revoke the license key for ${record.client}? This cannot be undone.`)) return;
-    const next = records.map((item) => item.id === record.id ? { ...item, revokedAt: toDateOnly(new Date()) } : item);
-    saveRecords(next);
+    setRevokeTarget(record);
+  }
+
+  function confirmRevoke() {
+    if (!revokeTarget) return;
+    const next = records.map((item) => item.id === revokeTarget.id
+      ? { ...item, revokedAt: toDateOnly(new Date()) }
+      : item,
+    );
+    if (saveRecords(next)) {
+      setNotice({ tone: "success", text: "License key revoked." });
+      setRevokeTarget(null);
+    }
   }
 
   function openAssign(record: LicenseRecord) {
@@ -452,7 +471,7 @@ export default function LicenseKeysPage() {
             </div>
           </div>
 
-          {notice && <p className={`clients-message ${notice.tone}`} role="status">{notice.text}</p>}
+          {notice?.tone === "error" && !revokeTarget && <p className="clients-message error" role="alert">{notice.text}</p>}
 
           <section className={`metric-grid ${styles.statGrid}`} aria-label="License key summary">
             <article className="metric-card">
@@ -658,6 +677,32 @@ export default function LicenseKeysPage() {
                 <button className="clients-add-button" type="submit">Save Assignment</button>
               </div>
             </form>
+          </section>
+        </div>
+      )}
+      {notice?.tone === "success" && (
+        <div className="clients-toast client-toast-success" role="status" aria-live="polite">
+          <Icon name="check" size={16} />{notice.text}
+        </div>
+      )}
+      {revokeTarget && (
+        <div className="client-modal-backdrop" role="presentation" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setRevokeTarget(null);
+        }}>
+          <section className="client-modal client-delete-dialog" role="alertdialog" aria-modal="true" aria-labelledby="revoke-license-title" aria-describedby="revoke-license-description">
+            <header className="client-modal-heading">
+              <div>
+                <span className="client-delete-icon"><Icon name="close" size={19} /></span>
+                <h2 id="revoke-license-title">Revoke license key?</h2>
+                <p id="revoke-license-description">This will revoke the key assigned to <strong>{revokeTarget.client}</strong>.</p>
+              </div>
+              <button type="button" aria-label="Close dialog" onClick={() => setRevokeTarget(null)}><Icon name="close" size={18} /></button>
+            </header>
+            {notice?.tone === "error" && <p className="clients-message error" role="alert">{notice.text}</p>}
+            <div className="client-modal-actions">
+              <button type="button" className="client-cancel-button" onClick={() => setRevokeTarget(null)}>Cancel</button>
+              <button type="button" className="client-delete-confirm" onClick={confirmRevoke}><Icon name="close" size={15} /> Revoke Key</button>
+            </div>
           </section>
         </div>
       )}

@@ -374,7 +374,7 @@ export default function TransactionsPage() {
   return (
     <main className="dashboard-app" style={transactionTheme}>
       {toast && (
-        <div className="clients-toast" role="status" aria-live="polite">
+        <div className="clients-toast client-toast-success" role="status" aria-live="polite">
           <Icon name="check" size={16} />{toast}
         </div>
       )}
@@ -588,9 +588,10 @@ export default function TransactionsPage() {
         <div className="client-modal-backdrop" role="presentation" onMouseDown={(event) => {
           if (event.target === event.currentTarget) setDeleting(null);
         }}>
-          <section className="client-modal transaction-confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="delete-transaction-title">
+          <section className="client-modal transaction-confirm-modal client-delete-dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-transaction-title">
             <header className="client-modal-heading">
               <div>
+                <span className="client-delete-icon"><Icon name="trash" size={19} /></span>
                 <h2 id="delete-transaction-title">Delete Transaction?</h2>
                 <p>This action will remove the transaction from your local records.</p>
               </div>

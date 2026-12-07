@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Sidebar, { Icon, type IconName } from "../_components/Sidebar";
 import {
   CLIENTS_STORAGE_KEY,
+  PARTNERS_STORAGE_KEY,
   SESSION_STORAGE_KEY,
   SUBSCRIPTION_PLANS_STORAGE_KEY,
 } from "../../auth/session";
@@ -30,6 +31,12 @@ type Client = {
   startDate: string;
   expiryDate: string;
   paymentStatus: PaymentStatus;
+  partnerId?: string;
+};
+
+type PartnerOption = {
+  id: string;
+  name: string;
 };
 
 type DialogState =
@@ -104,7 +111,19 @@ function isClientList(value: unknown): value is Client[] {
     typeof client.licenseKey === "string" &&
     typeof client.startDate === "string" &&
     typeof client.expiryDate === "string" &&
+    (!("partnerId" in client) || typeof client.partnerId === "string") &&
     paymentStatuses.includes(client.paymentStatus as PaymentStatus),
+  );
+}
+
+function isPartnerOptionList(value: unknown): value is PartnerOption[] {
+  return Array.isArray(value) && value.every((partner) =>
+    typeof partner === "object" &&
+    partner !== null &&
+    "id" in partner &&
+    typeof partner.id === "string" &&
+    "name" in partner &&
+    typeof partner.name === "string",
   );
 }
 
@@ -150,14 +169,16 @@ export default function ClientsPage() {
   const [loaded, setLoaded] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [clients, setClients] = useState<Client[]>([]);
+  const [partnerOptions, setPartnerOptions] = useState<PartnerOption[]>([]);
   const [planOptions, setPlanOptions] = useState<string[]>([...plans]);
   const [query, setQuery] = useState("");
   const [planFilter, setPlanFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [partnerFilter, setPartnerFilter] = useState("All");
   const [dateFilter, setDateFilter] = useState("all");
   const [page, setPage] = useState(1);
   const [dialog, setDialog] = useState<DialogState>(null);
-  const [notice, setNotice] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<Client | null>(null);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
 
@@ -168,6 +189,19 @@ export default function ClientsPage() {
         return;
       }
       setAuthorized(true);
+
+      const savedPartners = window.localStorage.getItem(PARTNERS_STORAGE_KEY);
+      if (savedPartners) {
+        try {
+          const parsedPartners: unknown = JSON.parse(savedPartners);
+          if (!isPartnerOptionList(parsedPartners)) {
+            throw new Error("Saved partner records are invalid.");
+          }
+          setPartnerOptions(parsedPartners);
+        } catch {
+          setError("Could not read saved partners. Partner referral options are unavailable.");
+        }
+      }
 
       const savedPlans = window.localStorage.getItem(SUBSCRIPTION_PLANS_STORAGE_KEY);
       if (savedPlans === null) {
@@ -215,6 +249,11 @@ export default function ClientsPage() {
     return () => window.clearTimeout(timeout);
   }, [toast]);
 
+  const partnerNames = useMemo(
+    () => new Map(partnerOptions.map((partner) => [partner.id, partner.name])),
+    [partnerOptions],
+  );
+
   const filteredClients = useMemo(() => {
     const text = query.trim().toLowerCase();
     const cutoff = dateFilter === "all" ? null : new Date();
@@ -230,14 +269,17 @@ export default function ClientsPage() {
         client.email,
         client.phone,
         client.licenseKey,
+        partnerNames.get(client.partnerId ?? "") ?? "",
       ].some((value) => value.toLowerCase().includes(text));
       const matchesPlan = planFilter === "All" || client.plan === planFilter;
       const matchesStatus = statusFilter === "All" || client.paymentStatus === statusFilter;
+      const matchesPartner = partnerFilter === "All" ||
+        (partnerFilter === "Direct" ? !client.partnerId : client.partnerId === partnerFilter);
       const started = new Date(`${client.startDate}T00:00:00`);
       const matchesDate = !cutoff || (started >= cutoff && started <= new Date());
-      return matchesText && matchesPlan && matchesStatus && matchesDate;
+      return matchesText && matchesPlan && matchesStatus && matchesPartner && matchesDate;
     });
-  }, [clients, dateFilter, planFilter, query, statusFilter]);
+  }, [clients, dateFilter, partnerFilter, partnerNames, planFilter, query, statusFilter]);
 
   const pageCount = Math.max(1, Math.ceil(filteredClients.length / pageSize));
   const visibleClients = filteredClients.slice((page - 1) * pageSize, page * pageSize);
@@ -266,6 +308,7 @@ export default function ClientsPage() {
       startDate: String(formData.get("startDate") ?? ""),
       expiryDate: String(formData.get("expiryDate") ?? ""),
       paymentStatus: String(formData.get("paymentStatus") ?? "Paid") as PaymentStatus,
+      partnerId: String(formData.get("partnerId") ?? "") || undefined,
     };
 
     if (record.expiryDate < record.startDate) {
@@ -280,14 +323,19 @@ export default function ClientsPage() {
     );
     setDialog(null);
     setError("");
-    setNotice(dialog.mode === "edit" ? "Client details updated." : "Client added.");
+    setToast(dialog.mode === "edit" ? "Client details updated" : "Client added successfully");
     setPage(1);
   }
 
   function deleteClient(client: Client) {
-    if (!window.confirm(`Delete ${client.company} from your client list?`)) return;
-    setClients((current) => current.filter((entry) => entry.id !== client.id));
-    setNotice(`${client.company} deleted.`);
+    setDeleteTarget(client);
+  }
+
+  function confirmDeleteClient() {
+    if (!deleteTarget) return;
+    setClients((current) => current.filter((entry) => entry.id !== deleteTarget.id));
+    setToast(`${deleteTarget.company} deleted`);
+    setDeleteTarget(null);
   }
 
   async function copyLicenseKey(client: Client) {
@@ -310,8 +358,8 @@ export default function ClientsPage() {
   return (
     <main className="dashboard-app" style={themeStyle}>
       {toast && (
-        <div className="clients-toast" role="status" aria-live="polite">
-          <Icon name="copy" size={16} />
+        <div className={`clients-toast${toast.startsWith("License") ? "" : " client-toast-success"}`} role="status" aria-live="polite">
+          <Icon name={toast.startsWith("License") ? "copy" : "check"} size={16} />
           {toast}
         </div>
       )}
@@ -350,15 +398,14 @@ export default function ClientsPage() {
           </div>
 
           {error && <p className="clients-message error" role="alert">{error}</p>}
-          {notice && <p className="clients-message success" role="status">{notice}</p>}
 
           <section className="clients-card">
             <div className="clients-filters">
               <label className="clients-search">
                 <Icon name="search" size={16} />
                 <input
-                  aria-label="Search by company or contact"
-                  placeholder="Search by company or contact..."
+                  aria-label="Search by company, contact, or partner"
+                  placeholder="Search by company, contact, or partner..."
                   value={query}
                   onChange={(event) => {
                     setQuery(event.target.value);
@@ -385,6 +432,16 @@ export default function ClientsPage() {
                 </select>
               </label>
 
+              <label className="clients-select">
+                <Icon name="users" size={15} />
+                <span>Partner:</span>
+                <select aria-label="Filter clients by partner" value={partnerFilter} onChange={(event) => { setPartnerFilter(event.target.value); setPage(1); }}>
+                  <option value="All">All partners</option>
+                  <option value="Direct">Direct</option>
+                  {partnerOptions.map((partner) => <option key={partner.id} value={partner.id}>{partner.name}</option>)}
+                </select>
+              </label>
+
               <label className="clients-select date-range-select">
                 <Icon name="calendar" size={15} />
                 <span>Date Range</span>
@@ -405,6 +462,7 @@ export default function ClientsPage() {
                     <th>Company Name</th>
                     <th>Email</th>
                     <th>Phone</th>
+                    <th>Partner</th>
                     <th>Subscription Plan</th>
                     <th>License Key</th>
                     <th>Start Date</th>
@@ -425,6 +483,7 @@ export default function ClientsPage() {
                       </td>
                       <td>{client.email}</td>
                       <td>{client.phone}</td>
+                      <td>{client.partnerId ? partnerNames.get(client.partnerId) ?? "Partner unavailable" : "Direct"}</td>
                       <td><span className={`plan-badge plan-${client.plan.toLowerCase()}`}>{client.plan}</span></td>
                       <td>
                         <span className="license-cell">
@@ -475,6 +534,27 @@ export default function ClientsPage() {
         </div>
       </section>
 
+      {deleteTarget && (
+        <div className="client-modal-backdrop" role="presentation" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setDeleteTarget(null);
+        }}>
+          <section className="client-modal client-delete-dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-client-title" aria-describedby="delete-client-description">
+            <header className="client-modal-heading">
+              <div>
+                <span className="client-delete-icon"><Icon name="trash" size={19} /></span>
+                <h2 id="delete-client-title">Delete client?</h2>
+                <p id="delete-client-description">This will remove <strong>{deleteTarget.company}</strong> from your client list. This action cannot be undone.</p>
+              </div>
+              <button type="button" aria-label="Close dialog" onClick={() => setDeleteTarget(null)}><Icon name="close" size={18} /></button>
+            </header>
+            <div className="client-modal-actions">
+              <button type="button" className="client-cancel-button" onClick={() => setDeleteTarget(null)}>Cancel</button>
+              <button type="button" className="client-delete-confirm" onClick={confirmDeleteClient}><Icon name="trash" size={15} /> Delete Client</button>
+            </div>
+          </section>
+        </div>
+      )}
+
       {dialog && (
         <div className="client-modal-backdrop" role="presentation" onMouseDown={(event) => {
           if (event.target === event.currentTarget) setDialog(null);
@@ -496,6 +576,7 @@ export default function ClientsPage() {
                 <div><small>Contact</small><strong>{dialog.client.contact}</strong></div>
                 <div><small>Email</small><strong>{dialog.client.email}</strong></div>
                 <div><small>Phone</small><strong>{dialog.client.phone}</strong></div>
+                <div><small>Referred by</small><strong>{dialog.client.partnerId ? partnerNames.get(dialog.client.partnerId) ?? "Partner unavailable" : "Direct"}</strong></div>
                 <div><small>Subscription plan</small><strong>{dialog.client.plan}</strong></div>
                 <div><small>License key</small><strong>{dialog.client.licenseKey}</strong></div>
                 <div><small>Start date</small><strong>{formatDate(dialog.client.startDate)}</strong></div>
@@ -508,6 +589,14 @@ export default function ClientsPage() {
                 <label>Contact person<input name="contact" required defaultValue={dialog.mode === "edit" ? dialog.client.contact : ""} /></label>
                 <label>Email address<input name="email" type="email" required defaultValue={dialog.mode === "edit" ? dialog.client.email : ""} /></label>
                 <label>Phone<input name="phone" type="tel" required defaultValue={dialog.mode === "edit" ? dialog.client.phone : ""} /></label>
+                <label>
+                  Referred By Partner
+                  <select name="partnerId" defaultValue={dialog.mode === "edit" ? (dialog.client.partnerId ?? "") : ""}>
+                    <option value="">Direct / No partner</option>
+                    {partnerOptions.map((partner) => <option key={partner.id} value={partner.id}>{partner.name}</option>)}
+                  </select>
+                  <small className="client-form-help">Select partner if this client was referred by someone</small>
+                </label>
                 <label>
                   Subscription plan
                   <select

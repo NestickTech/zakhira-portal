@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
 import { SESSION_STORAGE_KEY } from "../../auth/session";
 
 export type IconName =
@@ -95,6 +96,7 @@ export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
 const navItems: { label: string; icon: IconName; href: string }[] = [
   { label: "Dashboard", icon: "grid", href: "/dashboard" },
   { label: "Clients", icon: "users", href: "/dashboard/clients" },
+  { label: "Partners", icon: "users", href: "/dashboard/partners" },
   { label: "Invoices", icon: "receipt", href: "/dashboard/invoices" },
   { label: "Transactions", icon: "transfer", href: "/dashboard/transactions" },
   { label: "Categories", icon: "categories", href: "/dashboard/categories" },
@@ -102,6 +104,14 @@ const navItems: { label: string; icon: IconName; href: string }[] = [
   { label: "Budgets", icon: "wallet", href: "/dashboard/budgets" },
   { label: "Subscription Plans", icon: "crown", href: "/dashboard/subscription-plans" },
   { label: "License Keys", icon: "key", href: "/dashboard/license-keys" },
+];
+
+const navGroups: { label: string; icon: IconName; items: typeof navItems }[] = [
+  { label: "Overview", icon: "grid", items: navItems.filter((item) => item.label === "Dashboard") },
+  { label: "Relationships", icon: "users", items: navItems.filter((item) => ["Clients", "Partners"].includes(item.label)) },
+  { label: "Finance", icon: "wallet", items: navItems.filter((item) => ["Invoices", "Transactions", "Categories", "Budgets"].includes(item.label)) },
+  { label: "Services", icon: "crown", items: navItems.filter((item) => ["Subscription Plans", "License Keys"].includes(item.label)) },
+  { label: "Insights", icon: "chart", items: navItems.filter((item) => item.label === "Reports") },
 ];
 
 export const dashboardSearchItems = [
@@ -117,6 +127,14 @@ type SidebarProps = {
 export default function Sidebar({ open, onClose }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const activeGroup = navGroups.find((group) => group.items.some((item) => item.href === pathname));
+  const [groupState, setGroupState] = useState<{ pathname: string; expanded: string | null }>({
+    pathname: "",
+    expanded: null,
+  });
+  const expandedGroup = groupState.pathname === pathname
+    ? groupState.expanded
+    : activeGroup?.label ?? null;
 
   function signOut() {
     try {
@@ -138,31 +156,50 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
       </a>
 
       <nav className="dashboard-nav" aria-label="Main navigation">
-        {navItems.map((item) => (
-          item.href ? (
-            <Link
-              className={`dashboard-nav-item${pathname === item.href ? " active" : ""}`}
-              key={item.label}
-              href={item.href}
-              aria-current={pathname === item.href ? "page" : undefined}
-              onClick={onClose}
-            >
-              <Icon name={item.icon} size={17} />
-              <span>{item.label}</span>
-            </Link>
-          ) : (
-            <button
-              className="dashboard-nav-item"
-              key={item.label}
-              type="button"
-              disabled
-              title={`${item.label} coming soon`}
-            >
-              <Icon name={item.icon} size={17} />
-              <span>{item.label}</span>
-            </button>
-          )
-        ))}
+        {navGroups.map((group) => {
+          const expanded = expandedGroup === group.label;
+          const groupActive = group.items.some((item) => item.href === pathname);
+          const childrenId = `sidebar-group-${group.label.toLowerCase()}`;
+          return (
+            <section className="dashboard-nav-group" key={group.label}>
+              <button
+                className={`dashboard-nav-item dashboard-nav-group-trigger${groupActive ? " is-active" : ""}`}
+                type="button"
+                aria-expanded={expanded}
+                aria-controls={childrenId}
+                onClick={() => setGroupState({
+                  pathname,
+                  expanded: expanded ? null : group.label,
+                })}
+              >
+                <Icon name={group.icon} size={17} />
+                <span>{group.label}</span>
+                <Icon name="chevronRight" size={14} />
+              </button>
+              <div
+                className={`dashboard-nav-children${expanded ? " is-open" : ""}`}
+                id={childrenId}
+                aria-hidden={!expanded}
+                inert={!expanded}
+              >
+                <div className="dashboard-nav-children-inner">
+                  {group.items.map((item) => (
+                    <Link
+                      className={`dashboard-nav-item dashboard-nav-child${pathname === item.href ? " active" : ""}`}
+                      key={item.label}
+                      href={item.href}
+                      aria-current={pathname === item.href ? "page" : undefined}
+                      onClick={onClose}
+                    >
+                      <Icon name={item.icon} size={16} />
+                      <span>{item.label}</span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            </section>
+          );
+        })}
       </nav>
 
       <div className="dashboard-nav-secondary">

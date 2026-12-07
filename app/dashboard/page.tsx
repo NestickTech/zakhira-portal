@@ -3,7 +3,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { SESSION_STORAGE_KEY } from "../auth/session";
+import { PARTNERS_STORAGE_KEY, SESSION_STORAGE_KEY } from "../auth/session";
 import { THEME } from "../theme/theme";
 import Sidebar, { Icon, type IconName } from "./_components/Sidebar";
 import DashboardProfileMenu from "./_components/DashboardProfileMenu";
@@ -54,6 +54,37 @@ const activityItems: { icon: IconName; title: string; detail: string; time: stri
   { icon: "trend", title: "Subscription upgraded", detail: "NextGen Ltd (Basic → Pro)", time: "2 hours ago", tone: "brass" },
 ];
 
+type PartnerRevenueRecord = {
+  id: string;
+  name: string;
+  revenue: number;
+};
+
+function readPartnerRevenueRecords(value: unknown): PartnerRevenueRecord[] | null {
+  if (!Array.isArray(value)) return null;
+  const records: PartnerRevenueRecord[] = [];
+
+  for (const entry of value) {
+    if (
+      typeof entry !== "object" ||
+      entry === null ||
+      !("id" in entry) ||
+      typeof entry.id !== "string" ||
+      !("name" in entry) ||
+      typeof entry.name !== "string" ||
+      !("revenue" in entry) ||
+      typeof entry.revenue !== "number" ||
+      !Number.isFinite(entry.revenue) ||
+      entry.revenue < 0
+    ) {
+      return null;
+    }
+    records.push({ id: entry.id, name: entry.name, revenue: entry.revenue });
+  }
+
+  return records;
+}
+
 const dashboardTheme = {
   background: THEME.gradients.page,
   color: THEME.colors.charcoal,
@@ -97,6 +128,8 @@ export default function DashboardPage() {
   const [paymentSearch, setPaymentSearch] = useState("");
   const [rangeMonths, setRangeMonths] = useState(12);
   const [planTooltip, setPlanTooltip] = useState<{ name: string; amount: string; x: number; y: number } | null>(null);
+  const [partnerRevenueRecords, setPartnerRevenueRecords] = useState<PartnerRevenueRecord[]>([]);
+  const [partnerRevenueError, setPartnerRevenueError] = useState("");
 
   useEffect(() => {
     try {
@@ -105,6 +138,19 @@ export default function DashboardPage() {
         return;
       }
       setAuthorized(true);
+      try {
+        const savedPartners = window.localStorage.getItem(PARTNERS_STORAGE_KEY);
+        if (savedPartners !== null) {
+          const parsed: unknown = JSON.parse(savedPartners);
+          const records = readPartnerRevenueRecords(parsed);
+          if (!records) {
+            throw new Error("Saved partner revenue data is invalid.");
+          }
+          setPartnerRevenueRecords(records);
+        }
+      } catch {
+        setPartnerRevenueError("Partner revenue data could not be loaded.");
+      }
     } catch {
       router.replace("/auth/login");
     }
@@ -132,6 +178,12 @@ export default function DashboardPage() {
   const lastPoint = chartPoints[chartPoints.length - 1];
   const revenueArea = `${revenueLine} L${lastPoint.x} 184 L${firstPoint.x} 184Z`;
   const previousArea = `${previousLine} L${lastPoint.x} 184 L${firstPoint.x} 184Z`;
+  const totalPartnerRevenue = partnerRevenueRecords.reduce((sum, partner) => sum + partner.revenue, 0);
+  const topPartnerRevenue = [...partnerRevenueRecords]
+    .sort((first, second) => second.revenue - first.revenue)
+    .slice(0, 3);
+  const topPartnerRevenueTotal = topPartnerRevenue.reduce((sum, partner) => sum + partner.revenue, 0);
+  const maxTopPartnerRevenue = Math.max(1, ...topPartnerRevenue.map((partner) => partner.revenue));
   const firstVisibleMonth = 12 - rangeMonths;
   const visiblePayments = payments
     .filter((payment) => payment.monthIndex >= firstVisibleMonth)
@@ -206,7 +258,7 @@ export default function DashboardPage() {
             </label>
           </div>
 
-          <section className="metric-grid" aria-label="Business summary">
+          <section className="metric-grid dashboard-metric-grid" aria-label="Business summary">
             <article className="metric-card">
               <span className="metric-icon success"><Icon name="wallet" size={19} /></span>
               <div><p>Total Revenue</p><strong>{formatCurrency(totalRevenue)}</strong></div>
@@ -222,6 +274,10 @@ export default function DashboardPage() {
             <article className="metric-card">
               <span className="metric-icon olive"><Icon name="key" size={19} /></span>
               <div><p>Active License Keys</p><strong>892</strong></div>
+            </article>
+            <article className="metric-card">
+              <span className="metric-icon success"><Icon name="chart" size={19} /></span>
+              <div><p>Partner Revenue</p><strong>{partnerRevenueError ? "Unavailable" : formatCurrency(totalPartnerRevenue)}</strong></div>
             </article>
           </section>
 
@@ -333,6 +389,36 @@ export default function DashboardPage() {
                 )}
               </div>
             </article>
+          </section>
+
+          <section className="dashboard-card partner-revenue-card" aria-labelledby="top-partners-heading">
+            <div className="partner-revenue-heading">
+              <div>
+                <h2 id="top-partners-heading"><Icon name="chart" size={17} /> Top Partners by Revenue</h2>
+                <p>Top three partners ranked by revenue generated.</p>
+              </div>
+              <div className="partner-revenue-heading-actions">
+                {!partnerRevenueError && <strong>{formatCurrency(topPartnerRevenueTotal)}</strong>}
+                <Link href="/dashboard/partners">View Partners <Icon name="arrow" size={13} /></Link>
+              </div>
+            </div>
+            {partnerRevenueError ? (
+              <p className="partner-revenue-empty" role="alert">{partnerRevenueError}</p>
+            ) : topPartnerRevenue.length > 0 ? (
+              <div className="partner-revenue-groups" role="group" aria-label="Top three partners by revenue">
+                {topPartnerRevenue.map((partner, index) => (
+                  <article className="partner-revenue-group" key={partner.id} aria-label={`${index + 1}. ${partner.name}: ${formatCurrency(partner.revenue)}`}>
+                    <div className="partner-revenue-label">
+                      <span><i>{index + 1}</i><strong>{partner.name}</strong></span>
+                      <strong>{formatCurrency(partner.revenue)}</strong>
+                    </div>
+                    <div className="partner-revenue-track"><span style={{ width: `${(partner.revenue / maxTopPartnerRevenue) * 100}%` }} /></div>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <p className="partner-revenue-empty">No partner revenue data yet. Add partners to see the rankings.</p>
+            )}
           </section>
 
           <section className="table-grid">

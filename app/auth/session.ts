@@ -6,6 +6,7 @@ export const CATEGORIES_STORAGE_KEY = "zakhira-categories";
 export const BUDGETS_STORAGE_KEY = "zakhira-budgets";
 export const SUBSCRIPTION_PLANS_STORAGE_KEY = "zakhira-subscription-plans";
 export const LICENSE_KEYS_STORAGE_KEY = "zakhira-license-keys";
+export const PARTNERS_STORAGE_KEY = "zakhira-partners";
 export const ADMIN_PROFILE_STORAGE_KEY = "zakhira-admin-profile";
 export const ADMIN_PASSWORD_HASH_STORAGE_KEY = "zakhira-admin-password-hash";
 
