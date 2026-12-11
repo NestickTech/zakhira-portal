@@ -1,15 +1,10 @@
- "use client";
-/* eslint-disable react-hooks/set-state-in-effect */
- import { useEffect, useState, type FormEvent } from "react";
+"use client";
+import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { THEME } from "../../theme/theme";
- import { DEMO_CREDENTIALS, SESSION_STORAGE_KEY } from "../session";
- import {
-   readAdminProfile,
-   saveAdminProfile,
-   verifyAdminCredentials,
- } from "../profile";
+import { SESSION_STORAGE_KEY } from "../session";
 
+// Icons (Wahi jo aapke paas thay)
 function MailIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -60,16 +55,8 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [email, setEmail] = useState<string>(DEMO_CREDENTIALS.email);
+  const [email, setEmail] = useState(""); // Ab local storage se nahi, khali start hoga
   const router = useRouter();
-
-  useEffect(() => {
-    try {
-      setEmail(readAdminProfile().email);
-    } catch {
-      setError("Saved profile information could not be read.");
-    }
-  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -81,16 +68,26 @@ export default function LoginPage() {
     const password = String(formData.get("password") ?? "");
 
     try {
-      if (!await verifyAdminCredentials(normalizedEmail, password)) {
-        setError("Email or password is incorrect.");
+      // API route ko call karein
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: normalizedEmail, password }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(data.error || "Login failed.");
         setIsSubmitting(false);
         return;
       }
-      saveAdminProfile({ ...readAdminProfile(), email: normalizedEmail });
+
+      // Dashboard guard checks this shared session marker.
       window.localStorage.setItem(SESSION_STORAGE_KEY, "true");
       router.replace("/dashboard");
     } catch {
-      setError("Sign-in verification failed. Enable browser storage and secure crypto, then try again.");
+      setError("Something went wrong. Please try again.");
       setIsSubmitting(false);
     }
   }
@@ -180,12 +177,11 @@ export default function LoginPage() {
 
             {error && <p className="login-error" role="alert" style={{ color: THEME.colors.danger }}>{error}</p>}
 
-            <div className="form-options">
-              <label className="remember">
-                <input type="checkbox" name="remember" />
-                <span>Remember Me</span>
-              </label>
-              <a href="#">Forgot Password?</a>
+            {/* FORGOT PASSWORD AUR REMEMBER ME REMOVE KAR DIYA GAYA HAI */}
+            <div className="form-options" style={{ justifyContent: "flex-start" }}>
+              <p style={{ fontSize: "14px", color: "#666" }}>
+                Authorized personnel only.
+              </p>
             </div>
 
             <button

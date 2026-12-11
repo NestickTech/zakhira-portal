@@ -3,7 +3,6 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { SESSION_STORAGE_KEY, PARTNERS_STORAGE_KEY } from "../../auth/session";
 import { THEME } from "../../theme/theme";
 import Sidebar, { Icon } from "../_components/Sidebar";
 import DashboardProfileMenu from "../_components/DashboardProfileMenu";
@@ -31,13 +30,6 @@ type Partner = {
 
 const pageSize = 5;
 
-const initialPartners: Partner[] = [
-  { id: "partner-1", name: "Ahmad Solutions", type: "Business Partner", contact: "Ahmad Khan", email: "ahmad@solutions.com", phone: "+92 300 1234567", company: "ABC Solutions Ltd.", commissionRate: 10, paymentTerms: "Monthly", revenue: 12500, commissionEarned: 1500, commissionPending: 450, status: "Active", since: "2024-12-01", notes: "Top-performing business partner.", clients: ["M. Tauheed Traders", "Skyline Enterprises", "Prime Distributors"] },
-  { id: "partner-2", name: "Marketing Pro", type: "Sales Partner", contact: "Sara Malik", email: "marketing@pro.com", phone: "+92 301 7654321", company: "Marketing Pro", commissionRate: 8, paymentTerms: "Monthly", revenue: 9800, commissionEarned: 980, commissionPending: 320, status: "Active", since: "2025-01-14", notes: "", clients: ["Bright Future Co.", "City Mart"] },
-  { id: "partner-3", name: "Tech Centers", type: "Business Partner", contact: "Usman Ali", email: "info@techcenters.com", phone: "+92 302 9876543", company: "Tech Centers Ltd.", commissionRate: 10, paymentTerms: "Quarterly", revenue: 8200, commissionEarned: 820, commissionPending: 280, status: "Inactive", since: "2025-03-08", notes: "", clients: ["Nova Retail"] },
-  { id: "partner-4", name: "Digital Sales", type: "Sales Partner", contact: "Ayesha Noor", email: "sales@digitals.com", phone: "+92 303 1112222", company: "Digital Sales", commissionRate: 7, paymentTerms: "Monthly", revenue: 6900, commissionEarned: 690, commissionPending: 210, status: "Active", since: "2025-06-22", notes: "", clients: ["Next Step Ltd."] },
-  { id: "partner-5", name: "Growth Partners", type: "Business Partner", contact: "Bilal Ahmed", email: "growth@partners.com", phone: "+92 304 3334444", company: "Growth Partners Ltd.", commissionRate: 10, paymentTerms: "Monthly", revenue: 5100, commissionEarned: 510, commissionPending: 180, status: "Active", since: "2025-09-10", notes: "", clients: ["Urban Living", "The Daily Store"] },
-];
 
 const themeStyle = {
   background: THEME.gradients.page,
@@ -73,28 +65,6 @@ const themeStyle = {
   "--dash-radius-full": THEME.radius.full,
 } as CSSProperties;
 
-function isPartnerList(value: unknown): value is Partner[] {
-  return Array.isArray(value) && value.every((item) =>
-    typeof item === "object" && item !== null &&
-    "id" in item && typeof item.id === "string" &&
-    "name" in item && typeof item.name === "string" &&
-    "type" in item && (item.type === "Business Partner" || item.type === "Sales Partner") &&
-    "contact" in item && typeof item.contact === "string" &&
-    "email" in item && typeof item.email === "string" &&
-    "phone" in item && typeof item.phone === "string" &&
-    "company" in item && typeof item.company === "string" &&
-    "commissionRate" in item && typeof item.commissionRate === "number" &&
-    "paymentTerms" in item && typeof item.paymentTerms === "string" &&
-    "revenue" in item && typeof item.revenue === "number" &&
-    "commissionEarned" in item && typeof item.commissionEarned === "number" &&
-    "commissionPending" in item && typeof item.commissionPending === "number" &&
-    "status" in item && (item.status === "Active" || item.status === "Inactive") &&
-    "since" in item && typeof item.since === "string" &&
-    "notes" in item && typeof item.notes === "string" &&
-    "clients" in item && Array.isArray(item.clients) && item.clients.every((client: any) => typeof client === "string"),
-  );
-}
-
 function initials(name: string) {
   return name.split(/\s+/).slice(0, 2).map((part) => part[0] ?? "").join("").toUpperCase();
 }
@@ -103,9 +73,19 @@ function formatCurrency(value: number) {
   return `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+async function readApiError(response: Response) {
+  try {
+    const body: unknown = await response.json();
+    if (typeof body === "object" && body !== null && "message" in body && typeof body.message === "string") return body.message;
+    if (typeof body === "object" && body !== null && "error" in body && typeof body.error === "string") return body.error;
+  } catch {
+    // The API did not return JSON.
+  }
+  return `Request failed with status ${response.status}.`;
+}
+
 export default function PartnersPage() {
   const router = useRouter();
-  const [authorized, setAuthorized] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [partners, setPartners] = useState<Partner[]>([]);
@@ -122,38 +102,29 @@ export default function PartnersPage() {
   const [error, setError] = useState("");
   const [formError, setFormError] = useState("");
   const [toast, setToast] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
+  async function fetchPartners() {
+    setLoading(true);
     try {
-      if (window.localStorage.getItem(SESSION_STORAGE_KEY) !== "true") {
-        router.replace("/auth/login");
-        return;
-      }
-      setAuthorized(true);
-      const saved = window.localStorage.getItem(PARTNERS_STORAGE_KEY);
-      if (saved === null) {
-        setPartners(initialPartners);
-      } else {
-        const parsed: unknown = JSON.parse(saved);
-        if (!isPartnerList(parsed)) throw new Error("Saved partner records are invalid.");
-        setPartners(parsed);
-      }
-    } catch {
-      setError("Could not load saved partners. Sample partners are shown instead.");
-      setPartners(initialPartners);
+      const response = await fetch("/api/partners", { cache: "no-store" });
+      if (!response.ok) throw new Error(await readApiError(response));
+      const body: unknown = await response.json();
+      if (!Array.isArray(body)) throw new Error("The partners API returned an invalid response.");
+      setPartners(body as Partner[]);
+      setError("");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not load partners.");
     } finally {
+      setLoading(false);
       setLoaded(true);
     }
-  }, [router]);
+  }
 
   useEffect(() => {
-    if (!authorized || !loaded) return;
-    try {
-      window.localStorage.setItem(PARTNERS_STORAGE_KEY, JSON.stringify(partners));
-    } catch {
-      setError("Partner changes could not be saved. Check your browser storage settings.");
-    }
-  }, [authorized, loaded, partners]);
+    void fetchPartners();
+  }, []);
 
   useEffect(() => {
     if (!toast) return;
@@ -181,11 +152,10 @@ export default function PartnersPage() {
   const pendingCommission = partners.reduce((sum, partner) => sum + partner.commissionPending, 0);
 
   function signOut() {
-    window.localStorage.removeItem(SESSION_STORAGE_KEY);
     router.replace("/auth/login");
   }
 
-  function addPartner(event: FormEvent<HTMLFormElement>) {
+  async function addPartner(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormError("");
     const values = new FormData(event.currentTarget);
@@ -195,34 +165,13 @@ export default function PartnersPage() {
     const phone = String(values.get("phone") ?? "").trim();
     const company = String(values.get("company") ?? "").trim();
     const rate = Number(values.get("rate"));
+
     if (!name || !contact || !email || !phone || !Number.isFinite(rate) || rate < 0 || rate > 100) {
       setFormError("Enter all required details and a commission rate from 0 to 100.");
       return;
     }
-    const formStatus = values.get("status") === "Inactive" ? "Inactive" : "Active";
-    if (editingPartner) {
-      const updatedPartner: Partner = {
-        ...editingPartner,
-        name,
-        type: values.get("type") === "Sales Partner" ? "Sales Partner" : "Business Partner",
-        contact,
-        email,
-        phone,
-        company,
-        commissionRate: rate,
-        paymentTerms: String(values.get("terms") ?? "Monthly"),
-        status: formStatus,
-        notes: String(values.get("notes") ?? "").trim(),
-      };
-      setPartners((current) => current.map((partner) => partner.id === editingPartner.id ? updatedPartner : partner));
-      setSelectedId(editingPartner.id);
-      setEditingId(null);
-      setCreating(false);
-      setToast("Partner details updated");
-      return;
-    }
-    const partner: Partner = {
-      id: `partner-${Date.now()}`,
+
+    const payload = {
       name,
       type: values.get("type") === "Sales Partner" ? "Sales Partner" : "Business Partner",
       contact,
@@ -231,24 +180,28 @@ export default function PartnersPage() {
       company,
       commissionRate: rate,
       paymentTerms: String(values.get("terms") ?? "Monthly"),
-      revenue: 0,
-      commissionEarned: 0,
-      commissionPending: 0,
-      status: formStatus,
-      since: new Date().toISOString().slice(0, 10),
+      status: values.get("status") === "Inactive" ? "Inactive" : "Active",
       notes: String(values.get("notes") ?? "").trim(),
-      clients: [],
     };
-    setPartners((current) => [partner, ...current]);
-    setSelectedId(partner.id);
-    setPage(1);
-    setQuery("");
-    setTypeFilter("All");
-    setStatusFilter("All");
-    setPaymentTermsFilter("All");
-    setCommissionFilter("All");
-    setCreating(false);
-    setToast("Partner added successfully");
+
+    setSaving(true);
+    try {
+      const response = await fetch(editingPartner ? `/api/partners/${encodeURIComponent(editingPartner.id)}` : "/api/partners", {
+        method: editingPartner ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) throw new Error(await readApiError(response));
+      await fetchPartners();
+      if (editingPartner) setSelectedId(editingPartner.id);
+      setEditingId(null);
+      setCreating(false);
+      setToast(editingPartner ? "Partner details updated" : "Partner added successfully");
+    } catch (cause) {
+      setFormError(cause instanceof Error ? cause.message : "Could not save partner.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   function openEditPartner(partner: Partner) {
@@ -257,7 +210,7 @@ export default function PartnersPage() {
     setCreating(true);
   }
 
-  if (!authorized || !loaded) {
+  if (!loaded) {
     return <main className="dashboard-loading" style={{ background: THEME.gradients.page, color: THEME.colors.deepForest, fontFamily: THEME.typography.fontFamily }}>Loading partners...</main>;
   }
 
@@ -282,6 +235,7 @@ export default function PartnersPage() {
             <button className="clients-add-button" type="button" onClick={() => { setFormError(""); setCreating(true); }}><Icon name="plus" size={16} /> Add Partner</button>
           </div>
           {error && <p className="clients-message error" role="alert">{error}</p>}
+          {loading && <p className="clients-message">Loading...</p>}
 
           <section className={`invoice-metrics ${styles.metrics}`} aria-label="Partner summary">
             <article className="invoice-metric-card">
@@ -374,7 +328,7 @@ export default function PartnersPage() {
 
       {creating && <div className="client-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) { setCreating(false); setEditingId(null); } }}>
         <section className={`invoice-modal ${styles.modal}`} role="dialog" aria-modal="true" aria-labelledby="partner-modal-title">
-          <header className="client-modal-heading"><div><h2 id="partner-modal-title">{editingPartner ? "Edit Partner" : "Add Partner"}</h2><p>{editingPartner ? "Update partner information." : "Add a business or sales partner."}</p></div><button type="button" aria-label="Close dialog" onClick={() => { setCreating(false); setEditingId(null); }}><Icon name="close" size={18} /></button></header>
+          <header className="client-modal-heading"><div><h2 id="partner-modal-title">{editingPartner ? "Edit Partner" : "Add Partner"}</h2><p>{editingPartner ? "Update partner information." : "Add a business or sales partner."}</p></div><button type="button" aria-label="Close dialog" disabled={saving} onClick={() => { setCreating(false); setEditingId(null); }}><Icon name="close" size={18} /></button></header>
           <form className={`invoice-form ${styles.form}`} onSubmit={addPartner}>
             <div className={styles.formFields}>
               <label><span>Partner Name <i>*</i></span><input name="name" placeholder="Enter partner name" defaultValue={editingPartner?.name} required /></label>
@@ -389,7 +343,7 @@ export default function PartnersPage() {
               <label className={styles.formWide}><span>Notes</span><textarea name="notes" placeholder="Add any notes..." rows={3} defaultValue={editingPartner?.notes} /></label>
             </div>
             {formError && <p className="clients-message error" role="alert">{formError}</p>}
-            <div className={styles.formActions}><button type="button" className={styles.cancelButton} onClick={() => { setCreating(false); setEditingId(null); }}>Cancel</button><button type="submit" className="clients-add-button"><Icon name="check" size={15} /> {editingPartner ? "Save Changes" : "Save Partner"}</button></div>
+            <div className={styles.formActions}><button type="button" className={styles.cancelButton} disabled={saving} onClick={() => { setCreating(false); setEditingId(null); }}>Cancel</button><button type="submit" className="clients-add-button" disabled={saving}><Icon name="check" size={15} /> {saving ? "Saving..." : editingPartner ? "Save Changes" : "Save Partner"}</button></div>
           </form>
         </section>
       </div>}

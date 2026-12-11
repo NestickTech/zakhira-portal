@@ -5,12 +5,6 @@ import { useRouter } from "next/navigation";
 import Sidebar, { Icon } from "../_components/Sidebar";
 import DashboardProfileMenu from "../_components/DashboardProfileMenu";
 import DashboardSearch from "../_components/DashboardSearch";
-import {
-  CLIENTS_STORAGE_KEY,
-  LICENSE_KEYS_STORAGE_KEY,
-  SESSION_STORAGE_KEY,
-  SUBSCRIPTION_PLANS_STORAGE_KEY,
-} from "../../auth/session";
 import { THEME } from "../../theme/theme";
 import styles from "./license-keys.module.css";
 
@@ -28,10 +22,12 @@ type LicenseRecord = {
   expiresAt: string | null;
   activatedAt: string | null;
   revokedAt: string | null;
+  revokeStartAt?: string | null;
+  revokeEndAt?: string | null;
 };
 
 type LicenseStatus = "Active" | "Unused" | "Expired" | "Revoked";
-type Duration = "1" | "3" | "6" | "12" | "24" | "lifetime";
+type Duration = "minutes:5" | "minutes:30" | "hours:1" | "hours:6" | "days:1" | "days:7" | "days:30" | "months:1" | "months:3" | "months:6" | "months:12" | "lifetime";
 type Modal = "generate" | "assign" | null;
 
 const themeStyle = {
@@ -70,8 +66,7 @@ function isLicenseRecord(value: unknown): value is LicenseRecord {
   const isDate = (date: unknown) =>
     date === null ||
     (typeof date === "string" &&
-      /^\d{4}-\d{2}-\d{2}$/.test(date) &&
-      toDateOnly(new Date(`${date}T00:00:00`)) === date);
+      !Number.isNaN(new Date(date).getTime()));
   return (
     typeof record.id === "string" && record.id.length > 0 &&
     typeof record.code === "string" && record.code.length > 0 &&
@@ -147,25 +142,30 @@ function makeDemoRecords(plans: string[]): LicenseRecord[] {
   ];
 }
 
-function statusOf(record: LicenseRecord): LicenseStatus {
+function statusOf(record: LicenseRecord, _today: string): LicenseStatus {
   if (record.revokedAt) return "Revoked";
-  if (record.expiresAt && record.expiresAt < toDateOnly(new Date())) return "Expired";
+  if (record.expiresAt && new Date(record.expiresAt).getTime() <= Date.now()) return "Expired";
   return record.activatedAt ? "Active" : "Unused";
 }
 
-function isExpiringSoon(record: LicenseRecord) {
-  if (!record.expiresAt || statusOf(record) !== "Active") return false;
-  const today = new Date(`${toDateOnly(new Date())}T00:00:00`);
-  const expiry = new Date(`${record.expiresAt}T00:00:00`);
+function isExpiringSoon(record: LicenseRecord, todayValue: string) {
+  if (!record.expiresAt || statusOf(record, todayValue) !== "Active") return false;
+  const today = new Date();
+  const expiry = new Date(record.expiresAt);
   const days = Math.ceil((expiry.getTime() - today.getTime()) / 86400000);
   return days >= 0 && days <= 30;
 }
 
 function formatDate(value: string | null) {
   if (!value) return "Lifetime";
-  const date = new Date(`${value}T00:00:00`);
+  const date = new Date(value.includes("T") ? value : `${value}T00:00:00`);
   if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" }).format(date);
+  return new Intl.DateTimeFormat("en", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    ...(value.includes("T") ? { hour: "numeric", minute: "2-digit" } : {}),
+  }).format(date);
 }
 
 function readPlanNames(value: unknown) {
@@ -191,7 +191,7 @@ function createId() {
 
 export default function LicenseKeysPage() {
   const router = useRouter();
-  const [authorized, setAuthorized] = useState(false);
+  const [authorized, setAuthorized] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [records, setRecords] = useState<LicenseRecord[]>([]);
   const [storageReady, setStorageReady] = useState(false);
@@ -205,71 +205,71 @@ export default function LicenseKeysPage() {
   const [modal, setModal] = useState<Modal>(null);
   const [bulkMode, setBulkMode] = useState(false);
   const [quantity, setQuantity] = useState("1");
-  const [duration, setDuration] = useState<Duration>("12");
+  const [duration, setDuration] = useState<Duration>("months:3");
   const [selectedPlan, setSelectedPlan] = useState(defaultPlans[0]);
   const [selectedClient, setSelectedClient] = useState("");
   const [assigningId, setAssigningId] = useState("");
   const [assignClient, setAssignClient] = useState("");
   const [modalError, setModalError] = useState("");
+  const [isGenerating, setIsGenerating] = useState(false);
   const [notice, setNotice] = useState<{ tone: "error" | "success"; text: string } | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<LicenseRecord | null>(null);
+  const [editTarget, setEditTarget] = useState<LicenseRecord | null>(null);
+  const [editStartAt, setEditStartAt] = useState("");
+  const [editEndAt, setEditEndAt] = useState("");
+  const [revokeStartAt, setRevokeStartAt] = useState("");
+  const [revokeEndAt, setRevokeEndAt] = useState("");
+  const [currentYear, setCurrentYear] = useState<number | null>(null);
+  const [today, setToday] = useState("");
 
   useEffect(() => {
-    let availablePlans = defaultPlans;
-    try {
-      if (window.localStorage.getItem(SESSION_STORAGE_KEY) !== "true") {
-        router.replace("/auth/login");
-        return;
-      }
-      setAuthorized(true);
-    } catch {
-      router.replace("/auth/login");
-      return;
-    }
+    const now = new Date();
+    setCurrentYear(now.getFullYear());
+    setToday(toDateOnly(now));
+  }, []);
 
-    try {
-      const savedClients = window.localStorage.getItem(CLIENTS_STORAGE_KEY);
-      if (savedClients) {
-        const parsed: unknown = JSON.parse(savedClients);
-        if (!Array.isArray(parsed) || !parsed.every((client) =>
-          typeof client === "object" && client !== null && "company" in client && typeof client.company === "string",
-        )) {
-          throw new Error("Saved client data is invalid.");
+  useEffect(() => {
+    async function loadData() {
+      try {
+        const [licensesResponse, clientsResponse, plansResponse] = await Promise.all([
+          fetch("/api/licenses", { cache: "no-store" }),
+          fetch("/api/clients", { cache: "no-store" }),
+          fetch("/api/plans", { cache: "no-store" }),
+        ]);
+        let licenseLoadError = "";
+        if (licensesResponse.ok) {
+          const licenses: unknown = await licensesResponse.json();
+          if (Array.isArray(licenses)) setRecords(licenses as LicenseRecord[]);
+          else licenseLoadError = "License API returned an invalid response.";
+        } else {
+          const errorBody: unknown = await licensesResponse.json().catch(() => null);
+          licenseLoadError = typeof errorBody === "object" && errorBody !== null && "error" in errorBody && typeof errorBody.error === "string"
+            ? errorBody.error
+            : `Could not load license keys (${licensesResponse.status}).`;
         }
-        setClients([...new Set(parsed.map((client: { company: string }) => client.company))]);
-      } else {
-        setClients(demoClients);
-      }
-      const savedPlans = window.localStorage.getItem(SUBSCRIPTION_PLANS_STORAGE_KEY);
-      if (savedPlans) {
-        const names = readPlanNames(JSON.parse(savedPlans));
-        if (names) {
-          availablePlans = names;
-          setPlans(names);
+        if (clientsResponse.ok) {
+          const clientRows: unknown = await clientsResponse.json();
+          const rows = Array.isArray(clientRows)
+            ? clientRows
+            : typeof clientRows === "object" && clientRows !== null && "data" in clientRows && Array.isArray(clientRows.data)
+              ? clientRows.data
+              : [];
+          setClients(rows.map((client) => typeof client === "object" && client !== null && "company_name" in client && typeof client.company_name === "string" ? client.company_name : "").filter(Boolean));
         }
+        if (plansResponse.ok) {
+          const planRows: unknown = await plansResponse.json();
+          const names = readPlanNames(planRows);
+          if (names) setPlans(names);
+        }
+        setStorageReady(true);
+        if (licenseLoadError) setNotice({ tone: "error", text: licenseLoadError });
+      } catch (error) {
+        setStorageReady(true);
+        setNotice({ tone: "error", text: error instanceof Error ? error.message : "Could not load license data." });
       }
-    } catch {
-      setNotice({ tone: "error", text: "Client or plan data could not be read. You can still manage existing license keys." });
     }
-
-    try {
-      const saved = window.localStorage.getItem(LICENSE_KEYS_STORAGE_KEY);
-      if (saved === null) {
-        const initial = makeDemoRecords(availablePlans);
-        window.localStorage.setItem(LICENSE_KEYS_STORAGE_KEY, JSON.stringify(initial));
-        setRecords(initial);
-      } else {
-        const parsed: unknown = JSON.parse(saved);
-        if (!isLicenseList(parsed)) {
-          throw new Error("Saved license key data is invalid.");
-        }
-        setRecords(parsed);
-      }
-      setStorageReady(true);
-    } catch {
-      setNotice({ tone: "error", text: "License key data could not be loaded or saved. Existing data was left unchanged." });
-    }
-  }, [router]);
+    void loadData();
+  }, []);
 
   useEffect(() => {
     if (notice?.tone !== "success") return;
@@ -281,37 +281,29 @@ export default function LicenseKeysPage() {
     const query = search.trim().toLowerCase();
     return records.filter((record) => {
       const matchesSearch = !query || record.code.toLowerCase().includes(query) || record.client.toLowerCase().includes(query);
-      const matchesStatus = statusFilter === "All statuses" || statusOf(record) === statusFilter;
+      const matchesStatus = statusFilter === "All statuses" || statusOf(record, today) === statusFilter;
       const matchesPlan = planFilter === "All plans" || record.plan === planFilter;
-      const matchesExpiry = expiryFilter !== "Expiring soon" || isExpiringSoon(record);
+      const matchesExpiry = expiryFilter !== "Expiring soon" || isExpiringSoon(record, today);
       return matchesSearch && matchesStatus && matchesPlan && matchesExpiry;
     });
-  }, [records, search, statusFilter, planFilter, expiryFilter]);
+  }, [records, search, statusFilter, planFilter, expiryFilter, today]);
 
   const totalPages = Math.max(1, Math.ceil(visibleRecords.length / pageSize));
   const pageRecords = visibleRecords.slice((page - 1) * pageSize, page * pageSize);
-  const activeCount = records.filter((record) => statusOf(record) === "Active").length;
-  const expiringCount = records.filter(isExpiringSoon).length;
-  const revokedCount = records.filter((record) => statusOf(record) === "Revoked").length;
+  const activeCount = records.filter((record) => statusOf(record, today) === "Active").length;
+  const expiringCount = records.filter((record) => isExpiringSoon(record, today)).length;
+  const revokedCount = records.filter((record) => statusOf(record, today) === "Revoked").length;
 
   function signOut() {
-    try {
-      window.localStorage.removeItem(SESSION_STORAGE_KEY);
-    } finally {
-      router.replace("/auth/login");
-    }
+    router.replace("/auth/login");
   }
 
-  function saveRecords(next: LicenseRecord[]) {
-    try {
-      window.localStorage.setItem(LICENSE_KEYS_STORAGE_KEY, JSON.stringify(next));
-      setRecords(next);
-      setNotice(null);
-      return true;
-    } catch {
-      setNotice({ tone: "error", text: "Could not save license keys to this browser. Your current data was not changed." });
-      return false;
-    }
+  async function refreshRecords() {
+    const response = await fetch("/api/licenses", { cache: "no-store" });
+    if (!response.ok) throw new Error("Could not refresh license keys.");
+    const body: unknown = await response.json();
+    if (!Array.isArray(body)) throw new Error("License API returned an invalid response.");
+    setRecords(body as LicenseRecord[]);
   }
 
   async function copyCode(code: string) {
@@ -328,13 +320,14 @@ export default function LicenseKeysPage() {
     setQuantity(bulk ? "5" : "1");
     setSelectedPlan(plans[0] ?? "Basic");
     setSelectedClient("");
-    setDuration("12");
+    setDuration("months:3");
     setModalError("");
     setModal("generate");
   }
 
-  function generateLicenses(event: FormEvent<HTMLFormElement>) {
+  async function generateLicenses(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isGenerating) return;
     const count = Number(quantity);
     if (!Number.isInteger(count) || count < 1 || count > maxBatchSize) {
       setModalError(`Choose a whole number between 1 and ${maxBatchSize}.`);
@@ -346,65 +339,83 @@ export default function LicenseKeysPage() {
     }
 
     try {
-      const existingCodes = new Set(records.map((record) => record.code));
-      const issued = new Date();
-      const expiry = duration === "lifetime" ? null : toDateOnly(addMonths(issued, Number(duration)));
-      const additions: LicenseRecord[] = [];
-
-      while (additions.length < count) {
-        const code = generateCode(selectedPlan);
-        if (!existingCodes.has(code)) {
-          existingCodes.add(code);
-          additions.push({
-            id: createId(),
-            code,
-            client: selectedClient || "Unassigned",
-            plan: selectedPlan,
-            issuedAt: toDateOnly(issued),
-            expiresAt: expiry,
-            activatedAt: null,
-            revokedAt: null,
-          });
-        }
+      setIsGenerating(true);
+      const response = await fetch("/api/licenses", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quantity: count, plan: selectedPlan, duration, client_name: selectedClient }) });
+      if (!response.ok) {
+        const body: unknown = await response.json().catch(() => null);
+        throw new Error(typeof body === "object" && body !== null && "error" in body && typeof body.error === "string" ? body.error : "Could not generate license keys.");
       }
-
-      if (saveRecords([...additions, ...records])) {
-        setPage(1);
-        setModal(null);
-        setNotice({ tone: "success", text: `${count} license key${count === 1 ? "" : "s"} generated successfully.` });
-      } else {
-        setModalError("Could not save the generated keys. Check browser storage availability and try again.");
-      }
-    } catch {
-      setModalError("Could not securely generate keys in this browser. Check browser security settings and try again.");
+      await refreshRecords();
+      setPage(1);
+      setModal(null);
+      setNotice({ tone: "success", text: `${count} license key${count === 1 ? "" : "s"} generated successfully.` });
+    } catch (error) {
+      setModalError(error instanceof Error ? error.message : "Could not generate license keys.");
+    } finally {
+      setIsGenerating(false);
     }
   }
 
-  function activateRecord(record: LicenseRecord) {
+  async function activateRecord(record: LicenseRecord) {
     if (record.client === "Unassigned") {
       setNotice({ tone: "error", text: "Assign this key to a client before activating it." });
       return;
     }
-    const next = records.map((item) => item.id === record.id ? { ...item, activatedAt: toDateOnly(new Date()) } : item);
-    if (saveRecords(next)) {
-      setNotice({ tone: "success", text: "License key activated." });
-    }
+    const response = await fetch(`/api/licenses/${encodeURIComponent(record.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "activate" }) });
+    if (!response.ok) { setNotice({ tone: "error", text: "Could not activate license key." }); return; }
+    await refreshRecords();
+    setNotice({ tone: "success", text: "License key activated." });
+  }
+
+  async function deactivateRecord(record: LicenseRecord) {
+    const response = await fetch(`/api/licenses/${encodeURIComponent(record.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "deactivate" }) });
+    if (!response.ok) { setNotice({ tone: "error", text: "Could not deactivate license key." }); return; }
+    await refreshRecords();
+    setNotice({ tone: "success", text: "License key deactivated." });
+  }
+
+  function toDateTimeLocal(value: string | null | undefined): string {
+    if (!value) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
+
+  function openEdit(record: LicenseRecord) {
+    setEditTarget(record);
+    setEditStartAt(toDateTimeLocal(record.issuedAt));
+    setEditEndAt(toDateTimeLocal(record.expiresAt));
+    setModalError("");
+  }
+
+  async function saveValidity(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editTarget || !editStartAt) { setModalError("Choose a start date and time."); return; }
+    if (editEndAt && new Date(editEndAt).getTime() <= new Date(editStartAt).getTime()) { setModalError("Expiry must be after the start date."); return; }
+    const response = await fetch(`/api/licenses/${encodeURIComponent(editTarget.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "update-validity", issued_at: new Date(editStartAt).toISOString(), expires_at: editEndAt ? new Date(editEndAt).toISOString() : null }) });
+    if (!response.ok) { setModalError("Could not update license validity."); return; }
+    await refreshRecords();
+    setEditTarget(null);
+    setNotice({ tone: "success", text: "License validity updated." });
   }
 
   function revokeRecord(record: LicenseRecord) {
     setRevokeTarget(record);
+    setRevokeStartAt(toDateTimeLocal(record.revokeStartAt ?? new Date().toISOString()));
+    setRevokeEndAt(toDateTimeLocal(record.revokeEndAt ?? record.expiresAt));
+    setModalError("");
   }
 
-  function confirmRevoke() {
+  async function confirmRevoke() {
     if (!revokeTarget) return;
-    const next = records.map((item) => item.id === revokeTarget.id
-      ? { ...item, revokedAt: toDateOnly(new Date()) }
-      : item,
-    );
-    if (saveRecords(next)) {
-      setNotice({ tone: "success", text: "License key revoked." });
-      setRevokeTarget(null);
-    }
+    if (!revokeStartAt || !revokeEndAt) { setNotice({ tone: "error", text: "Choose revoke start and end date/time." }); return; }
+    if (new Date(revokeEndAt).getTime() <= new Date(revokeStartAt).getTime()) { setNotice({ tone: "error", text: "Revoke end must be after revoke start." }); return; }
+    const response = await fetch(`/api/licenses/${encodeURIComponent(revokeTarget.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "revoke", revoke_start_at: new Date(revokeStartAt).toISOString(), revoke_end_at: new Date(revokeEndAt).toISOString() }) });
+    if (!response.ok) { setNotice({ tone: "error", text: "Could not revoke license key." }); return; }
+    await refreshRecords();
+    setNotice({ tone: "success", text: "License key revoked." });
+    setRevokeTarget(null);
   }
 
   function openAssign(record: LicenseRecord) {
@@ -414,18 +425,13 @@ export default function LicenseKeysPage() {
     setModal("assign");
   }
 
-  function assignRecord(event: FormEvent<HTMLFormElement>) {
+  async function assignRecord(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const next = records.map((record) => record.id === assigningId
-      ? { ...record, client: assignClient || "Unassigned" }
-      : record,
-    );
-    if (saveRecords(next)) {
-      setModal(null);
-      setNotice({ tone: "success", text: "License assignment updated." });
-    } else {
-      setModalError("Could not save the assignment. Check browser storage availability and try again.");
-    }
+    const response = await fetch(`/api/licenses/${encodeURIComponent(assigningId)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "assign", client_name: assignClient }) });
+    if (!response.ok) { setModalError("Could not save the assignment."); return; }
+    await refreshRecords();
+    setModal(null);
+    setNotice({ tone: "success", text: "License assignment updated." });
   }
 
   if (!authorized) {
@@ -541,7 +547,7 @@ export default function LicenseKeysPage() {
                 </thead>
                 <tbody>
                   {pageRecords.map((record) => {
-                    const status = statusOf(record);
+                    const status = statusOf(record, today);
                     return (
                       <tr key={record.id}>
                         <td>
@@ -565,6 +571,11 @@ export default function LicenseKeysPage() {
                         </td>
                         <td>
                           <span className="client-actions">
+                            {status !== "Revoked" && (
+                              <button type="button" title="Edit validity" aria-label={`Edit ${record.code}`} onClick={() => openEdit(record)}>
+                                <Icon name="edit" size={13} />
+                              </button>
+                            )}
                             <button type="button" title="Assign to client" aria-label={`Assign ${record.code}`} onClick={() => openAssign(record)} disabled={status === "Revoked"}>
                               <Icon name="user" size={13} />
                             </button>
@@ -573,7 +584,12 @@ export default function LicenseKeysPage() {
                                 <Icon name="check" size={14} />
                               </button>
                             )}
-                            {status !== "Revoked" && (
+                            {status === "Active" && (
+                              <button type="button" title="Deactivate key" aria-label={`Deactivate ${record.code}`} onClick={() => deactivateRecord(record)}>
+                                <Icon name="close" size={14} />
+                              </button>
+                            )}
+                            {status === "Expired" && (
                               <button type="button" title="Revoke key" aria-label={`Revoke ${record.code}`} onClick={() => revokeRecord(record)}>
                                 <Icon name="close" size={14} />
                               </button>
@@ -599,7 +615,7 @@ export default function LicenseKeysPage() {
               </div>
             </div>
           </section>
-          <footer className="dashboard-footer">© {new Date().getFullYear()} Zakhira Business Management System</footer>
+          <footer className="dashboard-footer">© {currentYear ?? ""} Zakhira Business Management System</footer>
         </div>
       </section>
 
@@ -627,11 +643,17 @@ export default function LicenseKeysPage() {
               <label>
                 Duration
                 <select value={duration} onChange={(event) => setDuration(event.target.value as Duration)}>
-                  <option value="1">1 Month</option>
-                  <option value="3">3 Months</option>
-                  <option value="6">6 Months</option>
-                  <option value="12">1 Year</option>
-                  <option value="24">2 Years</option>
+                  <option value="minutes:5">5 Minutes</option>
+                  <option value="minutes:30">30 Minutes</option>
+                  <option value="hours:1">1 Hour</option>
+                  <option value="hours:6">6 Hours</option>
+                  <option value="days:1">1 Day</option>
+                  <option value="days:7">7 Days</option>
+                  <option value="days:30">30 Days</option>
+                  <option value="months:1">1 Month</option>
+                  <option value="months:3">3 Months</option>
+                  <option value="months:6">6 Months</option>
+                  <option value="months:12">1 Year</option>
                   <option value="lifetime">Lifetime</option>
                 </select>
               </label>
@@ -649,8 +671,22 @@ export default function LicenseKeysPage() {
               {modalError && <p className={`client-form-error ${styles.formError}`} role="alert">{modalError}</p>}
               <div className="client-modal-actions">
                 <button className="client-cancel-button" type="button" onClick={() => setModal(null)}>Cancel</button>
-                <button className="clients-add-button" type="submit"><Icon name="key" size={14} /> Generate {quantity === "1" ? "Key" : "Keys"}</button>
+                <button className="clients-add-button" type="submit" disabled={isGenerating} aria-busy={isGenerating}><Icon name={isGenerating ? "clock" : "key"} size={14} /> {isGenerating ? "Generating..." : `Generate ${quantity === "1" ? "Key" : "Keys"}`}</button>
               </div>
+            </form>
+          </section>
+        </div>
+      )}
+
+      {editTarget && (
+        <div className="client-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditTarget(null); }}>
+          <section className={`client-modal ${styles.modal}`} role="dialog" aria-modal="true" aria-labelledby="edit-validity-title">
+            <div className="client-modal-heading"><div><h2 id="edit-validity-title">Edit License Validity</h2><p>Set the exact start and expiry date/time.</p></div><button type="button" aria-label="Close dialog" onClick={() => setEditTarget(null)}><Icon name="close" size={16} /></button></div>
+            <form className={`client-form ${styles.form}`} onSubmit={saveValidity}>
+              <label>Start date and time<input type="datetime-local" value={editStartAt} onChange={(event) => setEditStartAt(event.target.value)} required /></label>
+              <label>Expiry date and time<input type="datetime-local" value={editEndAt} onChange={(event) => setEditEndAt(event.target.value)} /></label>
+              {modalError && <p className={`client-form-error ${styles.formError}`} role="alert">{modalError}</p>}
+              <div className="client-modal-actions"><button className="client-cancel-button" type="button" onClick={() => setEditTarget(null)}>Cancel</button><button className="clients-add-button" type="submit">Save Validity</button></div>
             </form>
           </section>
         </div>
@@ -694,7 +730,11 @@ export default function LicenseKeysPage() {
               <div>
                 <span className="client-delete-icon"><Icon name="close" size={19} /></span>
                 <h2 id="revoke-license-title">Revoke license key?</h2>
-                <p id="revoke-license-description">This will revoke the key assigned to <strong>{revokeTarget.client}</strong>.</p>
+                <p id="revoke-license-description">Set the period for which this key should be revoked.</p>
+                <div className={`client-form ${styles.form}`}>
+                  <label>Revoke start date and time<input type="datetime-local" value={revokeStartAt} onChange={(event) => setRevokeStartAt(event.target.value)} /></label>
+                  <label>Revoke end date and time<input type="datetime-local" value={revokeEndAt} onChange={(event) => setRevokeEndAt(event.target.value)} /></label>
+                </div>
               </div>
               <button type="button" aria-label="Close dialog" onClick={() => setRevokeTarget(null)}><Icon name="close" size={18} /></button>
             </header>
@@ -708,4 +748,129 @@ export default function LicenseKeysPage() {
       )}
     </main>
   );
+}import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+const supabase = createClient(supabaseUrl, supabaseKey);
+
+type PlanBody = {
+  name?: unknown;
+  monthlyPrice?: unknown;
+  yearlyPrice?: unknown;
+  features?: unknown;
+  popular?: unknown;
+};
+
+type DatabasePlan = {
+  id: string;
+  name: string;
+  monthly_price: number;
+  yearly_price: number;
+  features: unknown;
+  popular: boolean;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+function errorInfo(error: unknown) {
+  if (typeof error === "object" && error !== null) {
+    const value = error as { message?: unknown; details?: unknown; hint?: unknown; code?: unknown };
+    return {
+      message: typeof value.message === "string" ? value.message : "Unexpected server error.",
+      details: typeof value.details === "string" ? value.details : null,
+      hint: typeof value.hint === "string" ? value.hint : null,
+      code: typeof value.code === "string" ? value.code : null,
+    };
+  }
+  return { message: error instanceof Error ? error.message : "Unexpected server error.", details: null, hint: null, code: null };
+}
+
+function toPlan(plan: DatabasePlan) {
+  return {
+    id: plan.id,
+    name: plan.name,
+    monthlyPrice: Number(plan.monthly_price),
+    yearlyPrice: Number(plan.yearly_price),
+    features: Array.isArray(plan.features)
+      ? plan.features.filter((feature): feature is string => typeof feature === "string")
+      : [],
+    popular: plan.popular,
+    isActive: plan.is_active,
+    createdAt: plan.created_at,
+    updatedAt: plan.updated_at,
+  };
+}
+
+function validateBody(body: PlanBody) {
+  const name = typeof body.name === "string" ? body.name.trim() : "";
+  const monthlyPrice = Number(body.monthlyPrice);
+  const yearlyPrice = Number(body.yearlyPrice);
+  const features = Array.isArray(body.features)
+    ? body.features.filter((feature): feature is string => typeof feature === "string").map((feature) => feature.trim()).filter(Boolean)
+    : [];
+  const popular = body.popular === true;
+
+  if (!name) return { error: "Plan name is required." } as const;
+  if (!Number.isFinite(monthlyPrice) || monthlyPrice < 0) return { error: "Monthly price must be a non-negative number." } as const;
+  if (!Number.isFinite(yearlyPrice) || yearlyPrice < 0) return { error: "Yearly price must be a non-negative number." } as const;
+  if (features.length === 0) return { error: "Add at least one plan feature." } as const;
+
+  return { name, monthlyPrice, yearlyPrice, features, popular } as const;
+}
+
+export async function GET() {
+  try {
+    const { data, error } = await supabase
+      .from("license_plans")
+      .select("id, name, monthly_price, yearly_price, features, popular, is_active, created_at, updated_at")
+      .eq("is_active", true)
+      .order("created_at", { ascending: true });
+
+    if (error) throw error;
+    return NextResponse.json((data as DatabasePlan[] | null ?? []).map(toPlan));
+  } catch (error) {
+    const info = errorInfo(error);
+    console.error("[api/plans][GET] Supabase error:", info);
+    return NextResponse.json({ error: info.message, details: info.details, hint: info.hint, code: info.code }, { status: 500 });
+  }
+}
+
+export async function POST(req: Request) {
+  try {
+    const body = (await req.json()) as PlanBody;
+    const parsed = validateBody(body);
+    if ("error" in parsed) return NextResponse.json(parsed, { status: 400 });
+
+    if (parsed.popular) {
+      const { error: clearPopularError } = await supabase
+        .from("license_plans")
+        .update({ popular: false })
+        .eq("is_active", true);
+      if (clearPopularError) throw clearPopularError;
+    }
+
+    const { data, error } = await supabase
+      .from("license_plans")
+      .insert({
+        name: parsed.name,
+        monthly_price: parsed.monthlyPrice,
+        yearly_price: parsed.yearlyPrice,
+        features: parsed.features,
+        popular: parsed.popular,
+        is_active: true,
+      })
+      .select("id, name, monthly_price, yearly_price, features, popular, is_active, created_at, updated_at")
+      .single();
+
+    if (error) throw error;
+    return NextResponse.json(toPlan(data as DatabasePlan), { status: 201 });
+  } catch (error) {
+    const info = errorInfo(error);
+    console.error("[api/plans][POST] Supabase error:", info);
+    const status = info.message.toLowerCase().includes("duplicate") ? 409 : 500;
+    return NextResponse.json({ error: info.message, details: info.details, hint: info.hint, code: info.code }, { status });
+  }
 }
